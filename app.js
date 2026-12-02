@@ -18,7 +18,6 @@
     me: null,             // respuesta de la API
     spinning: false,
     landed: false,
-    pendingEmail: "",
   };
 
   /* ---------------- datos de demo ---------------- */
@@ -51,7 +50,6 @@
     if (DEMO) {
       await wait(450 + Math.random() * 350);
       switch (action) {
-        case "requestCode": return { ok: true };
         case "verifyCode": return { ...demoData(payload.email), token: "demo" };
         case "google": return { ...demoData(), token: "demo" };
         case "me": return demoData();
@@ -631,7 +629,6 @@
       ux_mode: "popup",
     });
     gReady = true;
-    $("gbox").hidden = false;
     google.accounts.id.renderButton($("gbtn"), {
       theme: "outline", size: "large", shape: "pill", text: "continue_with", logo_alignment: "left",
       width: Math.min(340, $("gbtn").clientWidth || 320), locale: "es",
@@ -644,56 +641,27 @@
   }
 
   /* ---------- login ---------- */
-  const stepEmail = $("stepEmail"), stepCode = $("stepCode");
+  const stepEmail = $("stepEmail"), stepGoogle = $("stepGoogle");
   function openLogin() {
-    setupGoogle();
-    if (gReady) { $("gErr").textContent = ""; try { google.accounts.id.prompt(); } catch {} }
-    stepEmail.hidden = false; stepCode.hidden = true;
-    $("emailErr").textContent = ""; $("codeErr").textContent = "";
-    $("emailHelp").textContent = DEMO ? "Modo demo: escribe cualquier correo para ver cómo funciona." : "Te enviaremos un código de 6 dígitos para confirmar que eres tú.";
-    stepEmail.querySelector("button[type=submit] span").textContent = DEMO ? "Entrar" : "Enviarme el código";
+    stepGoogle.hidden = DEMO; stepEmail.hidden = !DEMO;
+    $("emailErr").textContent = ""; $("gErr").textContent = "";
+    if (!DEMO) {
+      setupGoogle();
+      if (!GID) $("gErr").textContent = "Falta configurar el inicio con Google (GOOGLE_CLIENT_ID en config.js).";
+      else if (gReady) { try { google.accounts.id.prompt(); } catch {} }
+    }
     openSheet("loginScrim", cta);
   }
   function fail(input, errEl, msg) { errEl.textContent = msg; input.classList.remove("shake"); void input.offsetWidth; input.classList.add("shake"); input.focus(); }
-  function btnBusy(btn, busy, label) { btn.disabled = busy; btn.classList.toggle("busy", busy); if (label) btn.querySelector("span").textContent = label; }
 
+  // solo modo demo
   stepEmail.addEventListener("submit", async (e) => {
     e.preventDefault();
-    const input = $("emailInput"), err = $("emailErr"), btn = $("emailSubmit");
+    const input = $("emailInput"), err = $("emailErr");
     const email = input.value.trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail(input, err, "Escribe un correo válido.");
     err.textContent = "";
-    if (DEMO) { await finishLogin(await api("verifyCode", { email, code: "000000" })); return; }
-    btnBusy(btn, true, "Enviando…");
-    try {
-      await api("requestCode", { email });
-      S.pendingEmail = email; $("codeEmail").textContent = email;
-      stepEmail.hidden = true; stepCode.hidden = false; $("codeInput").value = ""; $("codeErr").textContent = "";
-      setTimeout(() => $("codeInput").focus(), 30);
-    } catch (ex) { fail(input, err, ex.message); }
-    finally { btnBusy(btn, false, "Enviarme el código"); }
-  });
-
-  $("codeInput").addEventListener("input", (e) => {
-    e.target.value = e.target.value.replace(/\D/g, "").slice(0, 6);
-    if (e.target.value.length === 6) stepCode.requestSubmit();
-  });
-  stepCode.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const input = $("codeInput"), err = $("codeErr"), btn = $("codeSubmit");
-    if (input.value.length !== 6) return fail(input, err, "El código tiene 6 dígitos.");
-    if (btn.disabled) return;
-    btnBusy(btn, true, "Verificando…");
-    try { await finishLogin(await api("verifyCode", { email: S.pendingEmail, code: input.value })); }
-    catch (ex) { fail(input, err, ex.message); }
-    finally { btnBusy(btn, false, "Entrar"); }
-  });
-  $("changeEmail").addEventListener("click", () => { stepCode.hidden = true; stepEmail.hidden = false; $("emailInput").focus(); });
-  $("resendCode").addEventListener("click", async (e) => {
-    const b = e.currentTarget; b.disabled = true; b.textContent = "Enviando…";
-    try { await api("requestCode", { email: S.pendingEmail }); b.textContent = "¡Enviado!"; }
-    catch (ex) { $("codeErr").textContent = ex.message; b.textContent = "Reenviar código"; }
-    setTimeout(() => { b.disabled = false; b.textContent = "Reenviar código"; }, 20000);
+    await finishLogin(await api("verifyCode", { email, code: "000000" }));
   });
 
   async function finishLogin(data) {

@@ -3,7 +3,7 @@
  * Si la dejas vacía, la página funciona en MODO DEMO con nombres de ejemplo. */
 window.AMIGO_CONFIG = {
   API_URL: "",
-  // "Continuar con Google": ID de cliente OAuth (termina en .apps.googleusercontent.com). Vacío = solo código por correo.
+  // ID de cliente OAuth de Google (termina en .apps.googleusercontent.com). Necesario para entrar con Google.
   GOOGLE_CLIENT_ID: "",
   PARTICIPANTES: 24,
   FECHAS_ENGREIMIENTO: "7 al 17 de diciembre",

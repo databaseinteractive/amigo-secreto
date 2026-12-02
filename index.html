@@ -94,36 +94,23 @@
       </button>
       <div class="sheet-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-gift"/></svg></div>
 
-      <form id="stepEmail" class="step" novalidate>
-        <h2 id="loginTitle">Entra con tu correo</h2>
-        <div class="gbox" id="gbox" hidden>
-          <p class="muted">Usa la cuenta de Google que ya tienes abierta.</p>
-          <div class="gbtn" id="gbtn"></div>
-          <p class="err" id="gErr" role="alert"></p>
-          <div class="or"><span>o recibe un código en tu correo</span></div>
-        </div>
-        <p class="muted" id="emailHelp">Te enviaremos un código de 6 dígitos para confirmar que eres tú.</p>
+      <div class="step" id="stepGoogle">
+        <h2 id="loginTitle">Entra con tu cuenta</h2>
+        <p class="muted" id="gHelp">Usa la cuenta de Google que ya tienes abierta: la misma con la que te registraron en el sorteo.</p>
+        <div class="gbtn" id="gbtn"></div>
+        <p class="err" id="gErr" role="alert"></p>
+      </div>
+
+      <!-- solo en modo demo (sin API): cualquier correo -->
+      <form id="stepEmail" class="step" novalidate hidden>
+        <h2>Modo demo</h2>
+        <p class="muted">Escribe cualquier correo para ver cómo funciona.</p>
         <label class="field">
           <span>Correo</span>
           <input id="emailInput" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="nombre@ocaglobal.com" required>
         </label>
         <p class="err" id="emailErr" role="alert"></p>
-        <button class="cta cta-sheet" type="submit" id="emailSubmit"><span>Enviarme el código</span></button>
-      </form>
-
-      <form id="stepCode" class="step" novalidate hidden>
-        <h2>Revisa tu correo</h2>
-        <p class="muted">Enviamos un código a <b id="codeEmail"></b>. Puede tardar un minuto; mira también en spam.</p>
-        <label class="field">
-          <span>Código de 6 dígitos</span>
-          <input id="codeInput" class="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••" required>
-        </label>
-        <p class="err" id="codeErr" role="alert"></p>
-        <button class="cta cta-sheet" type="submit" id="codeSubmit"><span>Entrar</span></button>
-        <div class="sheet-links">
-          <button type="button" class="link" id="changeEmail">Cambiar correo</button>
-          <button type="button" class="link" id="resendCode">Reenviar código</button>
-        </div>
+        <button class="cta cta-sheet" type="submit" id="emailSubmit"><span>Entrar</span></button>
       </form>
     </div>
   </div>
