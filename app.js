@@ -142,6 +142,107 @@
       const t = c.currentTime; this.sleigh(t, 0.45);
     },
   };
+
+  /* =========================================================
+     MÚSICA DE FONDO: "Jingle Bells" (J. L. Pierpont, 1857 — dominio público)
+     Caja musical + bajo + cascabeles, sintetizado (sin archivos).
+     ========================================================= */
+  const Music = {
+    on: false, gain: null, timer: 0, idx: 0, loopStart: 0, events: null, noise: null,
+    BPM: 156, LOOP: 64, VOL: 0.5,
+    build() {
+      const mel = [[76,1],[76,1],[76,2],[76,1],[76,1],[76,2],[76,1],[79,1],[72,1.5],[74,.5],[76,4],
+        [77,1],[77,1],[77,1.5],[77,.5],[77,1],[76,1],[76,1],[76,.5],[76,.5],[76,1],[74,1],[74,1],[76,1],[74,2],[79,2],
+        [76,1],[76,1],[76,2],[76,1],[76,1],[76,2],[76,1],[79,1],[72,1.5],[74,.5],[76,4],
+        [77,1],[77,1],[77,1.5],[77,.5],[77,1],[76,1],[76,1],[76,.5],[76,.5],[79,1],[79,1],[77,1],[74,1],[72,4]];
+      const roots = [48,48,48,48,53,48,50,43, 48,48,48,48,53,48,43,48];
+      const chords = { 48: [60,64,67], 53: [60,65,69], 50: [62,66,69], 43: [59,62,67] };
+      const ev = []; let t = 0;
+      for (const [m, d] of mel) { ev.push({ t, k: "mel", m, d }); t += d; }
+      roots.forEach((r, bar) => {
+        const b0 = bar * 4;
+        ev.push({ t: b0, k: "bass", m: r, d: 1.6 }, { t: b0 + 2, k: "bass", m: r + 7, d: 1.6 });
+        [1, 3].forEach((q) => chords[r].forEach((m) => ev.push({ t: b0 + q, k: "chord", m, d: .8 })));
+        for (let e = 0; e < 8; e++) ev.push({ t: b0 + e / 2, k: "jingle", v: e % 2 ? .5 : 1 });
+      });
+      this.events = ev.sort((x, y) => x.t - y.t);
+      const c = Sound.ctx, n = Math.floor(c.sampleRate * 0.12);
+      this.noise = c.createBuffer(1, n, c.sampleRate);
+      const d = this.noise.getChannelData(0);
+      for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3);
+    },
+    hz: (m) => 440 * Math.pow(2, (m - 69) / 12),
+    note(e, at, spb) {
+      const c = Sound.ctx, out = this.gain;
+      if (e.k === "jingle") {
+        const s = c.createBufferSource(); s.buffer = this.noise;
+        const f = c.createBiquadFilter(); f.type = "highpass"; f.frequency.value = 6500;
+        const g = c.createGain(); g.gain.value = 0.05 * e.v;
+        s.connect(f).connect(g).connect(out); s.start(at); return;
+      }
+      const dur = e.d * spb;
+      const g = c.createGain(); g.connect(out);
+      const peak = e.k === "mel" ? 0.13 : e.k === "bass" ? 0.16 : 0.035;
+      const rel = e.k === "mel" ? Math.max(0.5, dur * 1.4) : e.k === "bass" ? dur : 0.35;
+      g.gain.setValueAtTime(0.0001, at);
+      g.gain.exponentialRampToValueAtTime(peak, at + (e.k === "bass" ? 0.02 : 0.006));
+      g.gain.exponentialRampToValueAtTime(0.0001, at + rel);
+      const parts = e.k === "mel" ? [[1, 1, "sine"], [2, .32, "sine"], [3, .12, "sine"], [4.2, .05, "sine"]]
+                  : e.k === "bass" ? [[1, 1, "triangle"], [2, .2, "sine"]]
+                  : [[1, 1, "triangle"]];
+      for (const [mul, v, type] of parts) {
+        const o = c.createOscillator(), og = c.createGain();
+        o.type = type; o.frequency.value = this.hz(e.m) * mul; og.gain.value = v;
+        o.connect(og).connect(g); o.start(at); o.stop(at + rel + 0.05);
+      }
+    },
+    pump() {
+      const c = Sound.ctx, spb = 60 / this.BPM, ahead = c.currentTime + 0.6;
+      while (true) {
+        const e = this.events[this.idx];
+        const at = this.loopStart + e.t * spb;
+        if (at > ahead) break;
+        if (at >= c.currentTime - 0.05) this.note(e, at, spb);
+        this.idx++;
+        if (this.idx >= this.events.length) { this.idx = 0; this.loopStart += this.LOOP * spb + spb * 2; } // pequeña pausa entre vueltas
+      }
+    },
+    start() {
+      if (this.on || Sound.muted) return;
+      const c = Sound.ensure(); if (!c) return;
+      if (!this.events) this.build();
+      this.gain = c.createGain(); this.gain.connect(c.destination);
+      this.gain.gain.setValueAtTime(0.0001, c.currentTime);
+      this.gain.gain.exponentialRampToValueAtTime(this.VOL, c.currentTime + 1.2);
+      this.on = true; this.idx = 0; this.loopStart = c.currentTime + 0.15;
+      this.pump(); this.timer = setInterval(() => this.pump(), 150);
+      document.body.classList.add("music-on");
+    },
+    stop() {
+      if (!this.on) return;
+      const c = Sound.ctx, g = this.gain;
+      clearInterval(this.timer); this.on = false;
+      g.gain.cancelScheduledValues(c.currentTime);
+      g.gain.setTargetAtTime(0.0001, c.currentTime, 0.12);
+      setTimeout(() => g.disconnect(), 900);
+      document.body.classList.remove("music-on");
+    },
+    duck(level, hold = 0, back = 1.2) {
+      if (!this.on) return;
+      const c = Sound.ctx, g = this.gain.gain, t = c.currentTime;
+      g.cancelScheduledValues(t); g.setValueAtTime(Math.max(g.value, 0.0001), t);
+      g.linearRampToValueAtTime(this.VOL * level, t + 0.25);
+      if (hold) { g.setValueAtTime(this.VOL * level, t + hold); g.linearRampToValueAtTime(this.VOL, t + hold + back); }
+    },
+  };
+  // los navegadores solo dejan sonar después de un toque: arranca al primer toque/tecla
+  const firstTouch = () => { Music.start(); };
+  addEventListener("pointerdown", firstTouch, { once: true, capture: true });
+  addEventListener("keydown", firstTouch, { once: true, capture: true });
+  document.addEventListener("visibilitychange", () => {
+    if (!Sound.ctx) return;
+    if (document.hidden) Sound.ctx.suspend(); else if (!Sound.muted) Sound.ctx.resume();
+  });
   function vibrate(p) { try { if (navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) navigator.vibrate(p); } catch {} }
 
   /* =========================================================
@@ -249,46 +350,77 @@
      ========================================================= */
   function startSnow() {
     const cv = $("snow"), ctx = cv.getContext("2d");
-    let W = 0, H = 0, flakes = [], raf = 0, wind = 0, t = 0;
-    // copo pre-dibujado (blanco con borde azulado para que se vea sobre fondo claro)
-    const sprite = document.createElement("canvas"); sprite.width = sprite.height = 64;
-    { const g = sprite.getContext("2d"), r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-      r.addColorStop(0, "rgba(255,255,255,1)"); r.addColorStop(.45, "rgba(255,255,255,.95)");
-      r.addColorStop(.62, "rgba(190,198,228,.75)"); r.addColorStop(1, "rgba(190,198,228,0)");
-      g.fillStyle = r; g.fillRect(0, 0, 64, 64); }
+    let W = 0, H = 0, flakes = [], raf = 0, t = 0;
+    // copos dibujados una vez (cristal de 6 puntas con borde azulado para verse sobre blanco)
+    const crystal = (variant) => {
+      const S = 96, c = document.createElement("canvas"); c.width = c.height = S;
+      const g = c.getContext("2d"); g.translate(S / 2, S / 2); g.lineCap = "round";
+      const arm = (w, col) => {
+        g.strokeStyle = col; g.lineWidth = w;
+        for (let k = 0; k < 6; k++) {
+          g.save(); g.rotate((k * Math.PI) / 3);
+          g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -38);
+          const br = variant === 0 ? [[-14, 10], [-25, 9]] : variant === 1 ? [[-12, 13], [-22, 11], [-31, 7]] : [[-20, 14]];
+          for (const [y, l] of br) { g.moveTo(0, y); g.lineTo(-l * .75, y - l * .7); g.moveTo(0, y); g.lineTo(l * .75, y - l * .7); }
+          g.stroke(); g.restore();
+        }
+      };
+      g.shadowColor = "rgba(120,135,190,.55)"; g.shadowBlur = 6;
+      arm(9, "rgba(165,178,220,.55)");           // contorno suave
+      g.shadowBlur = 0; arm(5.2, "#ffffff");      // cuerpo blanco
+      g.fillStyle = "#fff"; g.beginPath(); g.arc(0, 0, 6, 0, 6.283); g.fill();
+      return c;
+    };
+    const dot = (() => {
+      const c = document.createElement("canvas"); c.width = c.height = 48;
+      const g = c.getContext("2d"), r = g.createRadialGradient(24, 24, 0, 24, 24, 24);
+      r.addColorStop(0, "#fff"); r.addColorStop(.5, "rgba(255,255,255,.95)"); r.addColorStop(.68, "rgba(175,186,222,.7)"); r.addColorStop(1, "rgba(175,186,222,0)");
+      g.fillStyle = r; g.fillRect(0, 0, 48, 48); return c;
+    })();
+    const sprites = [crystal(0), crystal(1), crystal(2)];
+    const mobile = () => W < 600;
     const mk = (any) => {
       const z = Math.random();                       // profundidad: 0 lejos · 1 cerca
-      return { x: Math.random() * W, y: any ? Math.random() * H : -12 - Math.random() * 40, z,
-        r: 1.4 + z * z * 5.2, vy: 14 + z * 46, ph: Math.random() * 6.28, sw: 6 + z * 22, sp: .5 + Math.random() * .9,
-        a: .55 + z * .45 };
+      const kind = z < 0.42 ? "dot" : "crystal";
+      const size = kind === "dot" ? 3 + z * 6 : (mobile() ? 9 : 11) + (z - 0.42) * (mobile() ? 20 : 30);
+      return { x: Math.random() * W, y: any ? Math.random() * H : -size - Math.random() * 60, z, kind, size,
+        img: kind === "dot" ? dot : sprites[(Math.random() * 3) | 0],
+        vy: 16 + z * 44, ph: Math.random() * 6.28, sw: 6 + z * 20, sp: .4 + Math.random() * .8,
+        rot: Math.random() * 6.28, vr: (Math.random() - .5) * 1.6, a: .62 + z * .38 };
     };
     const resize = () => {
       const dpr = Math.min(2, devicePixelRatio || 1);
       const r = cv.getBoundingClientRect(); W = r.width; H = r.height;
-      cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const count = Math.round(Math.min(150, Math.max(55, (W * H) / 6500)));
+      cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+      const count = Math.round(Math.min(110, Math.max(40, (W * H) / 9000)));
       flakes = Array.from({ length: count }, () => mk(true)).sort((a, b) => a.z - b.z);
+      cv._dpr = dpr;
     };
     let last = performance.now();
     const loop = (now) => {
       const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt;
-      wind = Math.sin(t * .23) * 14 + Math.sin(t * .71) * 6;   // ráfagas suaves
-      ctx.clearRect(0, 0, W, H);
+      const wind = Math.sin(t * .23) * 16 + Math.sin(t * .71) * 7;   // ráfagas suaves
+      const dpr = cv._dpr;
+      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
       for (const f of flakes) {
-        f.y += f.vy * dt; f.ph += dt * f.sp;
-        f.x += wind * (.4 + f.z) * dt;
-        const x = f.x + Math.sin(f.ph) * f.sw;
-        if (f.y > H + 12) Object.assign(f, mk(false));
-        if (f.x < -30) f.x += W + 60; else if (f.x > W + 30) f.x -= W + 60;
-        const d = f.r * 2.6;
+        f.y += f.vy * dt; f.ph += dt * f.sp; f.rot += f.vr * dt;
+        f.x += wind * (.35 + f.z) * dt;
+        if (f.y > H + f.size) Object.assign(f, mk(false));
+        if (f.x < -40) f.x += W + 80; else if (f.x > W + 40) f.x -= W + 80;
+        const x = f.x + Math.sin(f.ph) * f.sw, d = f.size;
         ctx.globalAlpha = f.a;
-        ctx.drawImage(sprite, x - d / 2, f.y - d / 2, d, d);
+        if (f.kind === "dot") { ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.drawImage(f.img, x - d / 2, f.y - d / 2, d, d); }
+        else {
+          const c = Math.cos(f.rot) * dpr, s = Math.sin(f.rot) * dpr;
+          ctx.setTransform(c, s, -s, c, x * dpr, f.y * dpr);
+          ctx.drawImage(f.img, -d / 2, -d / 2, d, d);
+        }
       }
       raf = requestAnimationFrame(loop);
     };
-    const run = () => { cancelAnimationFrame(raf); ctx.clearRect(0, 0, W, H); if (!reduceMotion.matches && !document.hidden) { last = performance.now(); raf = requestAnimationFrame(loop); } };
+    const run = () => { cancelAnimationFrame(raf); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); if (!reduceMotion.matches && !document.hidden) { last = performance.now(); raf = requestAnimationFrame(loop); } };
     resize(); run();
-    addEventListener("resize", resize, { passive: true });
+    let rz = 0; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(resize, 120); }, { passive: true });
     document.addEventListener("visibilitychange", run);
     reduceMotion.addEventListener?.("change", run);
   }
@@ -465,12 +597,12 @@
     subtitle.innerHTML = "Girando la ruleta…";
     setCTA("Girando…", { disabled: true, busy: true });
     setStatus("&nbsp;");
-    hatAnim("wiggle"); Sound.whoosh();
+    hatAnim("wiggle"); Sound.whoosh(); Music.duck(0.35);
     try {
       await Reel.spin(resultPromise).finally(() => $("frame").classList.remove("spinning"));
       S.landed = true; S.me.revealed = true;
       showResult(true);
-      Sound.win(); hatAnim("hop"); confetti($("frame"));
+      Music.duck(0, 3.4, 1.6); Sound.win(); hatAnim("hop"); confetti($("frame"));
       api("revealed", { token: S.token }).catch(() => {});
     } catch (e) {
       subtitle.innerHTML = SUB_DEFAULT;
@@ -570,8 +702,11 @@
 
   /* ---------- sonido ---------- */
   const soundBtn = $("soundBtn");
-  function syncSound() { soundBtn.setAttribute("aria-pressed", String(Sound.muted)); soundBtn.setAttribute("aria-label", Sound.muted ? "Activar sonidos" : "Silenciar sonidos"); }
-  soundBtn.addEventListener("click", () => { Sound.muted = !Sound.muted; localStorage.setItem("as_muted", Sound.muted ? "1" : "0"); syncSound(); if (!Sound.muted) Sound.tick(10); });
+  function syncSound() { soundBtn.setAttribute("aria-pressed", String(Sound.muted)); soundBtn.setAttribute("aria-label", Sound.muted ? "Activar música y sonidos" : "Silenciar música y sonidos"); }
+  soundBtn.addEventListener("click", () => {
+    Sound.muted = !Sound.muted; localStorage.setItem("as_muted", Sound.muted ? "1" : "0"); syncSound();
+    if (Sound.muted) Music.stop(); else { Sound.tick(10); Music.start(); }
+  });
   syncSound();
 
   /* ---------- ambiente: luces en pinos/guirnalda y destellos ---------- */
