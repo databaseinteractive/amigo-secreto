@@ -79,7 +79,7 @@ button { font: inherit; color: inherit; }
           mask-image: linear-gradient(transparent, #000 45%);
 }
 
-.snow { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; }
+.snow { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 4; pointer-events: none; }
 
 .brand {
   position: relative; z-index: 3;
@@ -122,11 +122,13 @@ button { font: inherit; color: inherit; }
 }
 .title .w1, .title .w2 { display: block; }
 .title .w1 { color: var(--navy); position: relative; width: max-content; margin: 0 auto; }
+.title .o { position: relative; display: inline-block; }
 .title .w2 { color: var(--red); margin-top: .02em; font-size: .97em; letter-spacing: -0.03em; }
 .hat {
   position: absolute; pointer-events: none;
-  width: 1.404em; height: auto;
-  left: 1.966em; top: -0.62em;
+  width: var(--hat-w, 1.2em); height: auto;
+  left: var(--hat-x, -0.16em); top: var(--hat-y, -0.24em);
+  rotate: var(--hat-r, -6deg);
   transform-origin: 30% 85%;
   filter: drop-shadow(0 .04em .05em rgba(90, 20, 30, .16));
 }
@@ -227,6 +229,16 @@ button { font: inherit; color: inherit; }
 .cta:focus-visible, .round-btn:focus-visible, .chip-btn:focus-visible, .link:focus-visible { outline: 3px solid rgba(225, 35, 43, .35); outline-offset: 3px; }
 .cta.busy svg { animation: pulse 900ms ease-in-out infinite; }
 .cta.busy:disabled { filter: none; opacity: .92; }
+.cta .i-check { display: none; }
+.cta.done .i-play { display: none; }
+.cta.done .i-check { display: block; }
+.cta.done, .card .cta.done {
+  background: linear-gradient(180deg, #ffffff 0%, #fbf6f8 100%);
+  color: var(--red);
+  box-shadow: 0 8px 20px -10px rgba(200, 16, 26, .45), inset 0 0 0 1.5px rgba(208, 8, 15, .28), inset 0 1px 0 #fff;
+}
+.cta.nope { animation: shake 420ms var(--ease-out); }
+.frame.won .pill-fx { opacity: 1; box-shadow: 0 0 calc(18 * var(--f)) calc(2 * var(--f)) rgba(255, 186, 60, .32), inset 0 0 calc(12 * var(--f)) rgba(255, 220, 130, .35); }
 @keyframes pulse { 50% { opacity: .45; } }
 
 .status {
@@ -428,7 +440,8 @@ button { font: inherit; color: inherit; }
 .frame { animation: frameIn 900ms var(--ease-out) 120ms backwards; }
 @keyframes frameIn { from { opacity: 0; transform: translateY(10px) scale(.975); } }
 .hat { animation: hatDrop 900ms var(--spring) 520ms backwards; }
-.hat.settled { animation: none; }
+.hat.settled { animation: hatSway 3.4s ease-in-out infinite; }
+@keyframes hatSway { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-4deg) translateY(-1.5%); } }
 @keyframes hatDrop { from { opacity: 0; transform: translateY(-46%) rotate(-16deg); } }
 .hat.settled.wiggle { animation: hatWiggle 700ms var(--ease-out); }
 @keyframes hatWiggle { 25% { transform: rotate(-9deg); } 55% { transform: rotate(5deg); } 80% { transform: rotate(-2deg); } }
@@ -443,4 +456,62 @@ button { font: inherit; color: inherit; }
 }
 @media (prefers-reduced-transparency: reduce) {
   .sheet, .round-btn, .chip-btn { background: #fff; -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+
+/* =================== AMBIENTE: luces, destellos, brillo =================== */
+.card-fx { display: none; }
+.frame-fx, .card-fx { position: absolute; inset: 0; pointer-events: none; }
+.frame-fx { z-index: 1; }
+.light {
+  position: absolute; width: calc(var(--s, 16) * var(--k)); aspect-ratio: 1;
+  translate: -50% -50%; border-radius: 50%;
+  background: radial-gradient(circle, #fffbe8 0 14%, rgba(255, 214, 120, .85) 26%, rgba(255, 170, 60, .35) 46%, transparent 70%);
+  mix-blend-mode: screen;
+  animation: twinkle var(--dur, 2.2s) ease-in-out var(--del, 0s) infinite;
+}
+@keyframes twinkle { 0%, 100% { opacity: .25; transform: scale(.65); } 45% { opacity: 1; transform: scale(1.25); } 60% { opacity: .85; transform: scale(1); } }
+.spark {
+  position: absolute; width: calc(var(--s, 22) * var(--k)); aspect-ratio: 1; translate: -50% -50%;
+  background: #fff;
+  clip-path: polygon(50% 0, 58% 42%, 100% 50%, 58% 58%, 50% 100%, 42% 58%, 0 50%, 42% 42%);
+  filter: drop-shadow(0 0 3px rgba(255, 230, 160, .95)) drop-shadow(0 0 1px rgba(180, 150, 90, .6));
+  opacity: 0;
+  animation: spark var(--dur, 3.6s) ease-in-out var(--del, 0s) infinite;
+}
+@keyframes spark { 0%, 62%, 100% { opacity: 0; transform: scale(.2) rotate(0deg); } 74% { opacity: 1; transform: scale(1.15) rotate(45deg); } 86% { opacity: .2; transform: scale(.5) rotate(90deg); } }
+.frame-fx .light, .frame-fx .spark { --k: var(--f); }
+.card-fx .light, .card-fx .spark { --k: var(--u); }
+.breath {
+  position: absolute; pointer-events: none; z-index: 1;
+  left: calc(100 * var(--f)); top: calc(352 * var(--f)); width: calc(460 * var(--f)); height: calc(90 * var(--f));
+  background: radial-gradient(50% 50% at 50% 50%, rgba(255, 196, 96, .75), rgba(255, 150, 60, .25) 55%, transparent 75%);
+  mix-blend-mode: screen; opacity: .35;
+  animation: breath 2.8s ease-in-out infinite;
+}
+@keyframes breath { 50% { opacity: .9; transform: scaleX(1.06); } }
+.frame.spinning .breath { animation-duration: .7s; }
+.frame.spinning .light { animation-duration: .5s !important; }
+
+/* brillo que recorre "secreto" */
+.title .w2 {
+  background: linear-gradient(100deg, var(--red) 0 42%, #ff5a5f 48%, #ffb3b5 50%, #ff5a5f 52%, var(--red) 58% 100%);
+  background-size: 300% 100%; background-position: 100% 0;
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: textShine 6.5s ease-in-out 1.8s infinite;
+}
+@keyframes textShine { 0% { background-position: 100% 0; } 35%, 100% { background-position: 0 0; } }
+
+/* el boton invita a tocarlo */
+.cta::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  box-shadow: 0 0 0 0 rgba(225, 35, 43, .45);
+  animation: ring 2.6s ease-out 2s infinite;
+}
+.cta:disabled::after, .cta.done::after, .cta-sheet::after { animation: none; }
+@keyframes ring { 0% { box-shadow: 0 0 0 0 rgba(225, 35, 43, .42); } 70%, 100% { box-shadow: 0 0 0 14px rgba(225, 35, 43, 0); } }
+
+@media (min-width: 860px) and (min-aspect-ratio: 1/1) { .card-fx { display: block; z-index: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .light, .spark, .breath, .title .w2, .cta::after, .hat.settled { animation: none !important; }
+  .spark { opacity: 0; }
 }

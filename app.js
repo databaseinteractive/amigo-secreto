@@ -38,7 +38,7 @@
     let draw = JSON.parse(localStorage.getItem("as_demo_draw") || "null");
     const meIdx = 2; // en demo eres "Carlos Pérez"
     const res = {
-      ok: true, name: DEMO_PEOPLE[meIdx][0], isAdmin: true, hasDraw: !!draw, demo: true,
+      ok: true, name: DEMO_PEOPLE[meIdx][0], isAdmin: true, hasDraw: !!draw, demo: true, revealed: !!(draw && localStorage.getItem("as_demo_seen")),
       participants: DEMO_PEOPLE.map((p) => p[0]), to: draw ? DEMO_PEOPLE[draw[meIdx]][0] : null,
     };
     if (draw) res.all = DEMO_PEOPLE.map((p, i) => ({ from: p[0], area: "Área " + p[1], to: DEMO_PEOPLE[draw[i]][0], seen: i === meIdx && !!localStorage.getItem("as_demo_seen") }));
@@ -142,7 +142,7 @@
       const t = c.currentTime; this.sleigh(t, 0.45);
     },
   };
-  function vibrate(p) { try { navigator.vibrate && navigator.vibrate(p); } catch {} }
+  function vibrate(p) { try { if (navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) navigator.vibrate(p); } catch {} }
 
   /* =========================================================
      RULETA (lista virtual infinita, física de desaceleración)
@@ -249,32 +249,46 @@
      ========================================================= */
   function startSnow() {
     const cv = $("snow"), ctx = cv.getContext("2d");
-    let W = 0, H = 0, dpr = 1, flakes = [], raf = 0;
+    let W = 0, H = 0, flakes = [], raf = 0, wind = 0, t = 0;
+    // copo pre-dibujado (blanco con borde azulado para que se vea sobre fondo claro)
+    const sprite = document.createElement("canvas"); sprite.width = sprite.height = 64;
+    { const g = sprite.getContext("2d"), r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+      r.addColorStop(0, "rgba(255,255,255,1)"); r.addColorStop(.45, "rgba(255,255,255,.95)");
+      r.addColorStop(.62, "rgba(190,198,228,.75)"); r.addColorStop(1, "rgba(190,198,228,0)");
+      g.fillStyle = r; g.fillRect(0, 0, 64, 64); }
+    const mk = (any) => {
+      const z = Math.random();                       // profundidad: 0 lejos · 1 cerca
+      return { x: Math.random() * W, y: any ? Math.random() * H : -12 - Math.random() * 40, z,
+        r: 1.4 + z * z * 5.2, vy: 14 + z * 46, ph: Math.random() * 6.28, sw: 6 + z * 22, sp: .5 + Math.random() * .9,
+        a: .55 + z * .45 };
+    };
     const resize = () => {
-      dpr = Math.min(2, devicePixelRatio || 1);
+      const dpr = Math.min(2, devicePixelRatio || 1);
       const r = cv.getBoundingClientRect(); W = r.width; H = r.height;
       cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const count = Math.round(Math.min(70, (W * H) / 14000));
-      flakes = Array.from({ length: count }, () => mk(true));
+      const count = Math.round(Math.min(150, Math.max(55, (W * H) / 6500)));
+      flakes = Array.from({ length: count }, () => mk(true)).sort((a, b) => a.z - b.z);
     };
-    const mk = (any) => ({ x: Math.random() * W, y: any ? Math.random() * H : -6, r: 0.8 + Math.random() * 2.1, vy: 9 + Math.random() * 20, ph: Math.random() * 6.28, sw: 6 + Math.random() * 14, a: 0.55 + Math.random() * 0.45 });
     let last = performance.now();
     const loop = (now) => {
-      const dt = Math.min(0.05, (now - last) / 1000); last = now;
+      const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt;
+      wind = Math.sin(t * .23) * 14 + Math.sin(t * .71) * 6;   // ráfagas suaves
       ctx.clearRect(0, 0, W, H);
       for (const f of flakes) {
-        f.y += f.vy * dt; f.ph += dt * 0.9;
+        f.y += f.vy * dt; f.ph += dt * f.sp;
+        f.x += wind * (.4 + f.z) * dt;
         const x = f.x + Math.sin(f.ph) * f.sw;
-        if (f.y > H + 6) Object.assign(f, mk(false));
+        if (f.y > H + 12) Object.assign(f, mk(false));
+        if (f.x < -30) f.x += W + 60; else if (f.x > W + 30) f.x -= W + 60;
+        const d = f.r * 2.6;
         ctx.globalAlpha = f.a;
-        ctx.beginPath(); ctx.arc(x, f.y, f.r + 0.6, 0, 6.283); ctx.fillStyle = "rgba(150,155,195,.35)"; ctx.fill();
-        ctx.beginPath(); ctx.arc(x, f.y, f.r, 0, 6.283); ctx.fillStyle = "#fff"; ctx.fill();
+        ctx.drawImage(sprite, x - d / 2, f.y - d / 2, d, d);
       }
       raf = requestAnimationFrame(loop);
     };
     const run = () => { cancelAnimationFrame(raf); ctx.clearRect(0, 0, W, H); if (!reduceMotion.matches && !document.hidden) { last = performance.now(); raf = requestAnimationFrame(loop); } };
     resize(); run();
-    addEventListener("resize", () => { resize(); }, { passive: true });
+    addEventListener("resize", resize, { passive: true });
     document.addEventListener("visibilitychange", run);
     reduceMotion.addEventListener?.("change", run);
   }
@@ -353,8 +367,17 @@
   function hatAnim(cls) { if (!hat.classList.contains("settled")) return; hat.classList.remove("wiggle", "hop"); void hat.offsetWidth; hat.classList.add(cls); }
 
   function setStatus(html) { status.innerHTML = html; }
-  function setCTA(label, { disabled = false, busy = false } = {}) {
-    ctaLabel.textContent = label; cta.disabled = disabled; cta.classList.toggle("busy", busy);
+  function setCTA(label, { disabled = false, busy = false, done = false } = {}) {
+    ctaLabel.textContent = label; cta.disabled = disabled; cta.classList.toggle("busy", busy); cta.classList.toggle("done", done);
+  }
+  const isDone = () => !!(S.me && S.me.hasDraw && (S.me.revealed || S.landed));
+  function showResult(animated) {
+    const to = S.me.to;
+    subtitle.innerHTML = `Tu amigo secreto es <br><b>${esc(to)}</b> 🎁`;
+    $("srResult").textContent = `Tu amigo secreto es ${to}`;
+    const fr = $("frame");
+    fr.classList.remove("win", "won"); void fr.offsetWidth;
+    fr.classList.add(animated ? "win" : "won");
   }
   const SUB_DEFAULT = "Descubre quién es <br>tu amigo secreto.";
 
@@ -376,15 +399,20 @@
       else { setCTA("Sorteo pendiente", { disabled: true }); setStatus(`${hi}, el sorteo aún no se realiza. <button class="link" type="button" data-refresh>Actualizar</button>${out}`); }
       return;
     }
-    setCTA(S.landed ? "Girar otra vez" : "Realizar sorteo");
-    setStatus(S.landed ? `${hi}, ¡guarda el secreto! 🤫${out}` : `${hi}, dale al botón y descubre a quién le regalas.${out}`);
+    if (isDone()) {
+      setCTA("¡Ya salió tu amigo!", { done: true });
+      setStatus(`${hi}, ¡guarda el secreto! 🤫 Solo se gira una vez.${out}`);
+      return;
+    }
+    setCTA("Realizar sorteo");
+    setStatus(`${hi}, dale al botón y descubre a quién le regalas. Solo se gira una vez.${out}`);
   }
 
   status.addEventListener("click", async (e) => {
     if (e.target.closest("[data-logout]")) {
       api("logout", { token: S.token }).catch(() => {});
       localStorage.removeItem("as_token"); S.token = ""; S.me = null; S.landed = false;
-      subtitle.innerHTML = SUB_DEFAULT; $("frame").classList.remove("win");
+      subtitle.innerHTML = SUB_DEFAULT; $("frame").classList.remove("win", "won");
       Reel.init(Reel.names); render();
     }
     if (e.target.closest("[data-refresh]")) { await refreshMe(); }
@@ -404,8 +432,12 @@
   }
 
   function setupReelFor(me) {
-    const others = (me.participants || []).filter((n) => n !== me.name);
-    if (others.length) Reel.init(shuffle(others));
+    const others = shuffle((me.participants || []).filter((n) => n !== me.name));
+    const done = me.hasDraw && me.revealed && me.to;
+    if (done && !others.includes(me.to)) others.push(me.to);
+    if (others.length) Reel.init(others, done ? me.to : undefined);
+    if (done) showResult(false);
+    else { subtitle.innerHTML = SUB_DEFAULT; $("frame").classList.remove("win", "won"); }
   }
 
   /* ---------- botón principal: respuesta inmediata al presionar ---------- */
@@ -418,23 +450,26 @@
     Sound.ensure();
     if (!S.me) { openLogin(); return; }
     if (!S.me.hasDraw && !S.me.isAdmin) return;
+    if (isDone()) {
+      hatAnim("wiggle"); vibrate([10, 40, 10]);
+      cta.classList.remove("nope"); void cta.offsetWidth; cta.classList.add("nope");
+      setStatus(`La ruleta solo se gira una vez 😉 Tu amigo secreto es <b>${esc(S.me.to)}</b>.`);
+      return;
+    }
     runSpin(S.me.hasDraw ? Promise.resolve(S.me.to) : api("draw", { token: S.token }).then((d) => { S.me = d; return d.to; }));
   }
 
   async function runSpin(resultPromise) {
     S.spinning = true; S.landed = false;
-    $("frame").classList.remove("win");
+    $("frame").classList.remove("win", "won"); $("frame").classList.add("spinning");
     subtitle.innerHTML = "Girando la ruleta…";
     setCTA("Girando…", { disabled: true, busy: true });
     setStatus("&nbsp;");
     hatAnim("wiggle"); Sound.whoosh();
     try {
-      await Reel.spin(resultPromise);
-      const to = S.me.to;
-      S.landed = true;
-      subtitle.innerHTML = `Tu amigo secreto es <br><b>${esc(to)}</b> 🎁`;
-      $("srResult").textContent = `Tu amigo secreto es ${to}`;
-      void $("frame").offsetWidth; $("frame").classList.add("win");
+      await Reel.spin(resultPromise).finally(() => $("frame").classList.remove("spinning"));
+      S.landed = true; S.me.revealed = true;
+      showResult(true);
       Sound.win(); hatAnim("hop"); confetti($("frame"));
       api("revealed", { token: S.token }).catch(() => {});
     } catch (e) {
@@ -503,7 +538,7 @@
     setupReelFor(data);
     closeSheet("loginScrim");
     render();
-    if (data.hasDraw) { await wait(reduceMotion.matches ? 150 : 480); onMain(); }
+    if (data.hasDraw && !data.revealed) { await wait(reduceMotion.matches ? 150 : 480); onMain(); }
   }
 
   /* ---------- panel del organizador ---------- */
@@ -528,7 +563,7 @@
     clearTimeout(armTimer); redraw.classList.remove("armed"); redraw.disabled = true; redraw.textContent = "Sorteando…";
     try {
       S.me = await api("redraw", { token: S.token }); fillAdmin();
-      S.landed = false; subtitle.innerHTML = SUB_DEFAULT; $("frame").classList.remove("win"); render();
+      S.landed = false; setupReelFor(S.me); render();
     } catch (ex) { $("adminErr").textContent = ex.message; }
     redraw.disabled = false; redraw.textContent = "Sortear de nuevo";
   });
@@ -538,6 +573,55 @@
   function syncSound() { soundBtn.setAttribute("aria-pressed", String(Sound.muted)); soundBtn.setAttribute("aria-label", Sound.muted ? "Activar sonidos" : "Silenciar sonidos"); }
   soundBtn.addEventListener("click", () => { Sound.muted = !Sound.muted; localStorage.setItem("as_muted", Sound.muted ? "1" : "0"); syncSound(); if (!Sound.muted) Sound.tick(10); });
   syncSound();
+
+  /* ---------- ambiente: luces en pinos/guirnalda y destellos ---------- */
+  function buildFx() {
+    const rnd = (a, b) => (a + Math.random() * (b - a)).toFixed(2);
+    const add = (box, W, H, list, cls) => list.forEach(([x, y, sz]) => {
+      const e = document.createElement("i"); e.className = cls;
+      e.style.left = (x / W * 100) + "%"; e.style.top = (y / H * 100) + "%";
+      if (sz) e.style.setProperty("--s", sz);
+      e.style.setProperty("--dur", (cls === "light" ? rnd(1.6, 3.2) : rnd(3.2, 5.6)) + "s");
+      e.style.setProperty("--del", "-" + rnd(0, 5) + "s");
+      box.appendChild(e);
+    });
+    // coordenadas dentro del marco (720 x 585), detectadas en la imagen
+    add($("frameFx"), 720, 585, [[204, 70, 18], [434, 72, 18], [175, 104, 22], [426, 104, 22], [476, 104, 18], [260, 46, 14], [312, 106, 12], [357, 110, 12],
+      [704, 205, 16], [690, 257, 14], [700, 317, 18], [679, 317, 14], [556, 450, 16]], "light");
+    add($("frameFx"), 720, 585, [[30, 120, 26], [690, 150, 22], [585, 40, 18], [70, 455, 24], [640, 400, 20], [335, 20, 16], [610, 520, 18]], "spark");
+    // solo escritorio (1160 x 690): pinos de las esquinas, arbolito y alrededor del titulo
+    add($("cardFx"), 1160, 690, [[32, 61, 18], [39, 72, 16], [20, 17, 14], [1140, 26, 16], [1145, 63, 20], [1119, 89, 22], [18, 461, 16], [45, 464, 18]], "light");
+    add($("cardFx"), 1160, 690, [[70, 160, 22], [400, 175, 26], [360, 345, 18], [215, 405, 16], [1040, 210, 20], [880, 640, 18]], "spark");
+  }
+
+  /* ---------- ruleta en reposo: avanza sola de a un nombre ---------- */
+  let idleTimer = 0;
+  function idleStep() {
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => {
+      const ok = !S.spinning && !isDone() && !document.hidden && !reduceMotion.matches && $("loginScrim").hidden;
+      if (!ok) return idleStep();
+      const from = Math.round(Reel.pos), t0 = performance.now(), D = 620;
+      const ease = (x) => 1 + 2.2 * (x - 1) ** 3 + 1.2 * (x - 1) ** 2; // pequeno rebote
+      const tick = (now) => {
+        if (S.spinning) return;
+        const x = Math.min(1, (now - t0) / D);
+        Reel.pos = from + ease(x); Reel.render();
+        if (x < 1) requestAnimationFrame(tick); else { Reel.pos = from + 1; Reel.render(); idleStep(); }
+      };
+      requestAnimationFrame(tick);
+    }, 2300);
+  }
+
+  /* si el organizador re-sortea, quien vuelva a la pagina ve el estado nuevo */
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && S.token && !S.spinning) {
+      api("me", { token: S.token }).then((d) => {
+        const changed = !S.me || d.hasDraw !== S.me.hasDraw || d.to !== S.me.to || d.revealed !== S.me.revealed;
+        S.me = d; if (changed) { S.landed = false; setupReelFor(d); } render();
+      }).catch(() => {});
+    }
+  });
 
   /* ---------- arranque ---------- */
   $("factDays").textContent = CFG.FECHAS_ENGREIMIENTO || "7 al 17 de diciembre";
@@ -549,7 +633,7 @@
   // Estado inicial igual al diseño: María arriba, Carlos al centro, Lucía abajo.
   Reel.init(["Lucía Ramírez", "Carlos Pérez", "María Torres", "Jorge Salas", "Ana Gutiérrez", "Pedro Castillo", "Rosa Medina", "Diego Flores"], "Carlos Pérez");
   document.fonts && document.fonts.ready.then(() => { Reel.measure(); Reel.render(); });
-  startSnow();
+  startSnow(); buildFx(); idleStep();
   if (DEMO && S.token && S.token !== "demo") { S.token = ""; localStorage.removeItem("as_token"); }
   if (S.token) refreshMe(); else render();
 })();

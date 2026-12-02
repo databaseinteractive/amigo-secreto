@@ -25,6 +25,7 @@
       <div class="scene" aria-hidden="true"></div>
       <span class="pine pine-l" aria-hidden="true"></span>
       <span class="pine pine-r" aria-hidden="true"></span>
+      <div class="card-fx" id="cardFx" aria-hidden="true"></div>
       <canvas class="snow" id="snow" aria-hidden="true"></canvas>
 
       <header class="brand rise" style="--i:0">
@@ -42,7 +43,7 @@
       </div>
 
       <h1 class="title">
-        <span class="w1 rise" style="--i:1">Amigo<img class="hat" src="assets/gorro.png" alt="" width="132" height="106"></span>
+        <span class="w1 rise" style="--i:1">Amig<span class="o">o<img class="hat" src="assets/gorro.png" alt="" width="132" height="106"></span></span>
         <span class="w2 rise" style="--i:2">secreto</span>
       </h1>
 
@@ -52,12 +53,15 @@
         <div class="reel" id="reel" aria-hidden="true">
           <div class="rows" id="rows"></div>
         </div>
+        <div class="breath" aria-hidden="true"></div>
+        <div class="frame-fx" id="frameFx" aria-hidden="true"></div>
         <div class="pill-fx" id="pillFx" aria-hidden="true"><i class="sweep"></i></div>
         <p class="sr-only" id="srResult" aria-live="assertive"></p>
       </section>
 
       <button class="cta rise" style="--i:4" id="cta" type="button">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.6v14.8c0 .8.9 1.3 1.6.9l12-7.4c.6-.4.6-1.4 0-1.8l-12-7.4C7.9 3.3 7 3.8 7 4.6Z" fill="currentColor"/></svg>
+        <svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.6v14.8c0 .8.9 1.3 1.6.9l12-7.4c.6-.4.6-1.4 0-1.8l-12-7.4C7.9 3.3 7 3.8 7 4.6Z" fill="currentColor"/></svg>
+        <svg class="i-check" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="M7.4 12.4l3.1 3.1 6.1-6.6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
         <span id="ctaLabel">Realizar sorteo</span>
       </button>
 
