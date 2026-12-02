@@ -8,6 +8,7 @@
   const CFG = window.AMIGO_CONFIG || {};
   const API = (CFG.API_URL || "").trim();
   const DEMO = !API;
+  const GID = (CFG.GOOGLE_CLIENT_ID || "").trim();
   const $ = (id) => document.getElementById(id);
   const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -52,6 +53,7 @@
       switch (action) {
         case "requestCode": return { ok: true };
         case "verifyCode": return { ...demoData(payload.email), token: "demo" };
+        case "google": return { ...demoData(), token: "demo" };
         case "me": return demoData();
         case "draw":
         case "redraw":
@@ -543,6 +545,7 @@
   status.addEventListener("click", async (e) => {
     if (e.target.closest("[data-logout]")) {
       api("logout", { token: S.token }).catch(() => {});
+      try { gReady && google.accounts.id.disableAutoSelect(); } catch {}
       localStorage.removeItem("as_token"); S.token = ""; S.me = null; S.landed = false;
       subtitle.innerHTML = SUB_DEFAULT; $("frame").classList.remove("win", "won");
       Reel.init(Reel.names); render();
@@ -613,9 +616,38 @@
     S.spinning = false; render();
   }
 
+  /* ---------- login con Google (cuenta ya abierta en el navegador) ---------- */
+  let gReady = false;
+  function setupGoogle() {
+    if (!GID || DEMO || gReady) return;
+    if (!(window.google && google.accounts && google.accounts.id)) { setTimeout(setupGoogle, 300); return; }
+    google.accounts.id.initialize({
+      client_id: GID,
+      callback: onGoogle,
+      auto_select: true,
+      cancel_on_tap_outside: true,
+      use_fedcm_for_prompt: true,
+      context: "signin",
+      ux_mode: "popup",
+    });
+    gReady = true;
+    $("gbox").hidden = false;
+    google.accounts.id.renderButton($("gbtn"), {
+      theme: "outline", size: "large", shape: "pill", text: "continue_with", logo_alignment: "left",
+      width: Math.min(340, $("gbtn").clientWidth || 320), locale: "es",
+    });
+  }
+  async function onGoogle(resp) {
+    $("gErr").textContent = "Verificando tu cuenta…";
+    try { await finishLogin(await api("google", { credential: resp.credential })); $("gErr").textContent = ""; }
+    catch (ex) { $("gErr").textContent = ex.message; }
+  }
+
   /* ---------- login ---------- */
   const stepEmail = $("stepEmail"), stepCode = $("stepCode");
   function openLogin() {
+    setupGoogle();
+    if (gReady) { $("gErr").textContent = ""; try { google.accounts.id.prompt(); } catch {} }
     stepEmail.hidden = false; stepCode.hidden = true;
     $("emailErr").textContent = ""; $("codeErr").textContent = "";
     $("emailHelp").textContent = DEMO ? "Modo demo: escribe cualquier correo para ver cómo funciona." : "Te enviaremos un código de 6 dígitos para confirmar que eres tú.";
@@ -768,7 +800,7 @@
   // Estado inicial igual al diseño: María arriba, Carlos al centro, Lucía abajo.
   Reel.init(["Lucía Ramírez", "Carlos Pérez", "María Torres", "Jorge Salas", "Ana Gutiérrez", "Pedro Castillo", "Rosa Medina", "Diego Flores"], "Carlos Pérez");
   document.fonts && document.fonts.ready.then(() => { Reel.measure(); Reel.render(); });
-  startSnow(); buildFx(); idleStep();
+  startSnow(); buildFx(); idleStep(); setupGoogle();
   if (DEMO && S.token && S.token !== "demo") { S.token = ""; localStorage.removeItem("as_token"); }
   if (S.token) refreshMe(); else render();
 })();

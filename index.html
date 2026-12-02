@@ -96,6 +96,12 @@
 
       <form id="stepEmail" class="step" novalidate>
         <h2 id="loginTitle">Entra con tu correo</h2>
+        <div class="gbox" id="gbox" hidden>
+          <p class="muted">Usa la cuenta de Google que ya tienes abierta.</p>
+          <div class="gbtn" id="gbtn"></div>
+          <p class="err" id="gErr" role="alert"></p>
+          <div class="or"><span>o recibe un código en tu correo</span></div>
+        </div>
         <p class="muted" id="emailHelp">Te enviaremos un código de 6 dígitos para confirmar que eres tú.</p>
         <label class="field">
           <span>Correo</span>
@@ -156,6 +162,7 @@
   </svg>
 
   <script src="config.js"></script>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="app.js"></script>
 </body>
 </html>

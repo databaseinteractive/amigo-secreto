@@ -534,3 +534,11 @@ body.music-on .round-btn .wave { animation: waves 1.1s ease-in-out infinite; tra
   .cta { font-size: 18px; height: 52px; }
   .facts b { font-size: 15.5px; } .facts span { font-size: 13px; }
 }
+
+/* inicio con Google */
+.gbox .muted { margin-bottom: 12px; }
+.gbtn { display: flex; justify-content: center; min-height: 44px; }
+.gbox .err { text-align: center; }
+.or { display: flex; align-items: center; gap: 10px; margin: 6px 0 14px; color: var(--gray); font-size: 13px; font-weight: 600; }
+.or::before, .or::after { content: ""; flex: 1; height: 1px; background: rgba(60, 60, 90, .14); }
+.gbox:not([hidden]) ~ #emailHelp { display: none; }
