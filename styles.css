@@ -127,7 +127,7 @@ button { font: inherit; color: inherit; }
 .hat {
   position: absolute; pointer-events: none;
   width: var(--hat-w, 1.2em); height: auto;
-  left: var(--hat-x, -0.16em); top: var(--hat-y, -0.24em);
+  left: var(--hat-x, -0.07em); top: var(--hat-y, -0.33em);
   rotate: var(--hat-r, -6deg);
   transform-origin: 30% 85%;
   filter: drop-shadow(0 .04em .05em rgba(90, 20, 30, .16));
@@ -179,7 +179,7 @@ button { font: inherit; color: inherit; }
   will-change: transform, opacity;
 }
 .row svg { width: calc(42 * var(--f)); height: calc(42 * var(--f)); flex: none; color: #15161c; }
-.row span { overflow: hidden; text-overflow: ellipsis; max-width: calc(380 * var(--f)); }
+.row span { overflow: hidden; text-overflow: ellipsis; max-width: calc(440 * var(--f)); text-align: center; }
 .glass {
   position: absolute; left: 0; right: 0; pointer-events: none;
   -webkit-backdrop-filter: blur(calc(3.2 * var(--f))); backdrop-filter: blur(calc(3.2 * var(--f)));

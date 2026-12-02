@@ -258,7 +258,7 @@
         for (let i = 0; i < this.VISIBLE; i++) {
           const row = document.createElement("div");
           row.className = "row";
-          row.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-user"/></svg><span></span>';
+          row.innerHTML = "<span></span>";
           this.el.appendChild(row);
           this.slots.push({ row, label: row.lastChild, j: null });
         }
