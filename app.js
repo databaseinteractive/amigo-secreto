@@ -88,7 +88,7 @@
     ensure() {
       if (this.muted) return null;
       if (!this.ctx) { try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch { return null; } }
-      if (this.ctx.state === "suspended") this.ctx.resume();
+      if (this.ctx.state === "suspended" || this.ctx.state === "interrupted") this.ctx.resume();
       return this.ctx;
     },
     tick(speed) {
@@ -216,7 +216,7 @@
       this.gain.gain.exponentialRampToValueAtTime(this.VOL, c.currentTime + 1.2);
       this.on = true; this.idx = 0; this.loopStart = c.currentTime + 0.15;
       this.pump(); this.timer = setInterval(() => this.pump(), 150);
-      document.body.classList.add("music-on");
+      document.body.classList.add("music-on"); syncSound();
     },
     stop() {
       if (!this.on) return;
@@ -227,6 +227,10 @@
       setTimeout(() => g.disconnect(), 900);
       document.body.classList.remove("music-on");
     },
+    reset() {   // al cambiar de contexto de audio, todo se vuelve a armar
+      clearInterval(this.timer); this.on = false; this.gain = null; this.events = null; this.noise = null;
+      document.body.classList.remove("music-on"); syncSound();
+    },
     duck(level, hold = 0, back = 1.2) {
       if (!this.on) return;
       const c = Sound.ctx, g = this.gain.gain, t = c.currentTime;
@@ -236,51 +240,55 @@
     },
   };
   // Los navegadores no dejan sonar nada hasta que la persona toca la página.
-  // Por eso se entra con un toque (pantalla de entrada): ese toque enciende la música.
+  // El audio se crea DENTRO del toque (así arranca sonando en Chrome, Edge, Safari y Firefox).
   // Si el navegador ya deja sonar, la pantalla de entrada se abre sola.
   const audioRunning = () => !!(Sound.ctx && Sound.ctx.state === "running");
-  const UNLOCK_EVENTS = ["pointerdown", "pointerup", "touchend", "click", "keydown"];
-  const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-  let keepAlive = null;
-  function iosPlayback() {
-    // en iPhone, sin esto la música no suena si el teléfono está en modo silencio
-    try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch {}
-    if (!IOS || keepAlive) return;
-    const sr = 8000, n = 4000, b = new ArrayBuffer(44 + n * 2), v = new DataView(b);
-    const w = (o, s) => [...s].forEach((ch, i) => v.setUint8(o + i, ch.charCodeAt(0)));
-    w(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); w(8, "WAVE"); w(12, "fmt ");
-    v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
-    v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
-    w(36, "data"); v.setUint32(40, n * 2, true);
-    keepAlive = new Audio(URL.createObjectURL(new Blob([b], { type: "audio/wav" })));
-    keepAlive.loop = true; keepAlive.setAttribute("playsinline", "");
-    keepAlive.play().catch(() => { keepAlive = null; });
+  const AC = window.AudioContext || window.webkitAudioContext;
+  // solo eventos que el navegador cuenta como "toque real" (pointerdown en celular no cuenta)
+  const UNLOCK_EVENTS = ["pointerup", "touchend", "click", "keydown"];
+  let unlockOn = false;
+  function listenUnlock(on) {
+    if (on === unlockOn) return; unlockOn = on;
+    UNLOCK_EVENTS.forEach((t) => on ? addEventListener(t, unlockAudio, { capture: true, passive: true }) : removeEventListener(t, unlockAudio, true));
   }
-  function audioUnlocked() { UNLOCK_EVENTS.forEach((t) => removeEventListener(t, unlockAudio, true)); }
-  function tryAudio() {
-    if (Sound.muted) return;
-    iosPlayback();
-    Music.start(); Sound.ensure();
-    Promise.resolve(Sound.ctx && Sound.ctx.resume()).then(() => { if (audioRunning()) audioUnlocked(); }).catch(() => {});
+  function adopt(c) {
+    if (Sound.ctx && Sound.ctx !== c) { try { Sound.ctx.close(); } catch {} }
+    Music.reset(); Sound.ctx = c;
+    c.addEventListener("statechange", () => {   // si el sistema lo corta (llamada, otra app), el próximo toque lo revive
+      if (c === Sound.ctx && c.state !== "running" && !document.hidden && !Sound.muted) listenUnlock(true);
+      syncSound();
+    });
+  }
+  function tryAudio() {   // llamar solo desde un toque/clic/tecla
+    if (Sound.muted || !AC) return;
+    try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch {}   // iPhone en modo silencio
+    if (!audioRunning()) { try { adopt(new AC()); } catch { return; } }
+    Sound.ensure(); Music.start();
+    if (audioRunning()) listenUnlock(false);
+    else Promise.resolve(Sound.ctx.resume()).then(() => { if (audioRunning()) listenUnlock(false); }).catch(() => {});
   }
   function unlockAudio(e) {
     if (e && e.target && e.target.closest && e.target.closest("#soundBtn")) return; // ese botón decide por su cuenta
     tryAudio();
   }
-  UNLOCK_EVENTS.forEach((t) => addEventListener(t, unlockAudio, { capture: true, passive: true }));
 
-  const intro = $("intro");
-  function closeIntro() {
-    if (!intro.isConnected || intro.classList.contains("out")) return;
-    intro.classList.add("out");
-    document.body.classList.remove("intro-open");
-    setTimeout(() => intro.remove(), 700);
+  // ¿este navegador ya deja sonar sin toque? se prueba sin hacer ruido; si no, suena al primer toque
+  if (!Sound.muted && AC) {
+    listenUnlock(true);
+    let probe = null; try { probe = new AC(); } catch {}
+    setTimeout(() => {
+      if (!probe) return;
+      if (Sound.ctx || probe.state !== "running") { try { probe.close(); } catch {} return; }
+      adopt(probe); Music.start(); listenUnlock(false);
+    }, 250);
   }
-  intro.addEventListener("click", () => { tryAudio(); closeIntro(); });
-  if (Sound.muted) closeIntro();   // eligió silencio en esta visita: entra directo
-  else {
-    tryAudio();   // algunos navegadores ya dejan sonar
-    setTimeout(() => { if (audioRunning()) closeIntro(); else $("introBtn").focus({ preventScroll: true }); }, 260);
+  // parlante: tachado mientras la música no suena
+  function syncSound() {
+    const b = $("soundBtn"); if (!b) return;
+    const off = Sound.muted || !Music.on || !audioRunning();
+    b.classList.toggle("off", off);
+    b.setAttribute("aria-pressed", String(off));
+    b.setAttribute("aria-label", off ? "Activar música" : "Silenciar música");
   }
   document.addEventListener("visibilitychange", () => {
     if (!Sound.ctx) return;
@@ -721,7 +729,7 @@
     const all = (S.me && S.me.all) || [];
     const seen = all.filter((r) => r.seen).length;
     $("adminSummary").innerHTML = `<b>${seen} de ${all.length}</b> ya vieron a su amigo secreto. Esta tabla solo la ves tú.`;
-    $("adminRows").innerHTML = all.map((r) => `<tr><td>${esc(r.from)}</td><td>${esc(r.to)}</td><td>${esc(r.area)}</td><td>${r.seen ? "✅" : "—"}</td></tr>`).join("");
+    $("adminRows").innerHTML = all.map((r) => `<tr><td>${esc(r.from)}</td><td>${esc(r.to)}</td><td>${r.seen ? "✅" : "—"}</td></tr>`).join("");
   }
   $("adminBtn").addEventListener("click", async (e) => {
     fillAdmin(); $("adminErr").textContent = "";
@@ -745,12 +753,12 @@
 
   /* ---------- sonido ---------- */
   const soundBtn = $("soundBtn");
-  function syncSound() { soundBtn.setAttribute("aria-pressed", String(Sound.muted)); soundBtn.setAttribute("aria-label", Sound.muted ? "Activar música y sonidos" : "Silenciar música y sonidos"); }
   soundBtn.addEventListener("click", () => {
     // si aún no sonaba (el navegador esperaba un toque), este toque la enciende en vez de apagarla
-    if (!Sound.muted && !audioRunning()) { tryAudio(); return; }
-    Sound.muted = !Sound.muted; sessionStorage.setItem("as_muted", Sound.muted ? "1" : "0"); syncSound();
-    if (Sound.muted) Music.stop(); else { Sound.tick(10); Music.start(); }
+    if (!Sound.muted && !audioRunning()) { tryAudio(); syncSound(); return; }
+    Sound.muted = !Sound.muted; sessionStorage.setItem("as_muted", Sound.muted ? "1" : "0");
+    if (Sound.muted) Music.stop(); else { listenUnlock(false); tryAudio(); Sound.tick(10); }
+    syncSound();
   });
   syncSound();
 

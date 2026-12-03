@@ -12,23 +12,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;600;700;800;900&display=swap" rel="stylesheet">
   <link rel="preload" as="image" href="assets/escena.webp">
-  <link rel="stylesheet" href="styles.css?v=202612022010">
+  <link rel="stylesheet" href="styles.css?v=202612022055">
 </head>
-<body class="intro-open">
-  <!-- pantalla de entrada: el toque para entrar es el que deja sonar la música -->
-  <div class="intro" id="intro" role="dialog" aria-modal="true" aria-labelledby="introTitle">
-    <div class="intro-box">
-      <div class="intro-gift"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-gift"/></svg></div>
-      <p class="intro-kicker">Sorteo Navideño</p>
-      <h2 class="intro-title" id="introTitle">Amigo <span>secreto</span></h2>
-      <button class="cta intro-btn" id="introBtn" type="button">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5.5l10-2v12.5"/><circle cx="6.5" cy="18" r="2.5" fill="currentColor"/><circle cx="16.5" cy="16" r="2.5" fill="currentColor"/></g></svg>
-        <span>Entrar</span>
-      </button>
-      <p class="intro-note">Con música navideña · sube el volumen</p>
-    </div>
-  </div>
-
+<body>
   <!-- desenfoque vertical (motion blur) para la ruleta en movimiento -->
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
     <filter id="mblur" x="0" y="-20%" width="100%" height="140%"><feGaussianBlur id="mblurDev" stdDeviation="0 0"/></filter>
@@ -51,8 +37,8 @@
         <button class="chip-btn" id="adminBtn" hidden>
           <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-list"/></svg><span>Organizador</span>
         </button>
-        <button class="round-btn" id="soundBtn" aria-label="Silenciar sonidos" aria-pressed="false">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-sound"/></svg>
+        <button class="round-btn off" id="soundBtn" aria-label="Activar música" aria-pressed="true">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.4v5.2c0 .6.4 1 1 1h2.8l4.4 3.6c.6.5 1.6.1 1.6-.8V5.6c0-.9-1-1.3-1.6-.8L7.8 8.4H5c-.6 0-1 .4-1 1Z"/><path class="wave" d="M16.6 9a4.2 4.2 0 0 1 0 6M19.2 6.4a8 8 0 0 1 0 11.2"/><path class="slash-gap" d="M3.6 3.6l16.8 16.8" pathLength="1"/><path class="slash" d="M3.6 3.6l16.8 16.8" pathLength="1"/></g></svg>
         </button>
       </div>
 
@@ -139,7 +125,7 @@
       <p class="muted" id="adminSummary"></p>
       <div class="table-wrap">
         <table class="table">
-          <thead><tr><th>Participante</th><th>Le regala a</th><th>Área</th><th>Vio</th></tr></thead>
+          <thead><tr><th>Participante</th><th>Le regala a</th><th>Vio</th></tr></thead>
           <tbody id="adminRows"></tbody>
         </table>
       </div>
@@ -162,8 +148,8 @@
     <symbol id="i-list" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M9 6.5h11M9 12h11M9 17.5h11"/><circle cx="4.6" cy="6.5" r="1.1" fill="currentColor"/><circle cx="4.6" cy="12" r="1.1" fill="currentColor"/><circle cx="4.6" cy="17.5" r="1.1" fill="currentColor"/></g></symbol>
   </svg>
 
-  <script src="config.js?v=202612022010"></script>
+  <script src="config.js?v=202612022055"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <script src="app.js?v=202612022010"></script>
+  <script src="app.js?v=202612022055"></script>
 </body>
 </html>
