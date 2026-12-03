@@ -235,10 +235,31 @@
       if (hold) { g.setValueAtTime(this.VOL * level, t + hold); g.linearRampToValueAtTime(this.VOL, t + hold + back); }
     },
   };
-  // los navegadores solo dejan sonar después de un toque: arranca al primer toque/tecla
-  const firstTouch = () => { Music.start(); };
-  addEventListener("pointerdown", firstTouch, { once: true, capture: true });
-  addEventListener("keydown", firstTouch, { once: true, capture: true });
+  // Los navegadores no dejan sonar nada hasta que la persona toca la página.
+  // Se intenta arrancar de una vez (algunos lo permiten); si no, sale un aviso y suena al primer toque.
+  const musicHint = $("musicHint");
+  const audioRunning = () => !!(Sound.ctx && Sound.ctx.state === "running");
+  const UNLOCK_EVENTS = ["pointerdown", "pointerup", "touchend", "click", "keydown"];
+  function audioUnlocked() {
+    UNLOCK_EVENTS.forEach((t) => removeEventListener(t, unlockAudio, true));
+    if (musicHint.hidden) return;
+    musicHint.classList.add("out");
+    setTimeout(() => { musicHint.hidden = true; musicHint.classList.remove("out"); }, 380);
+  }
+  function tryAudio() {
+    if (Sound.muted) return;
+    Music.start(); Sound.ensure();
+    Promise.resolve(Sound.ctx && Sound.ctx.resume()).then(() => { if (audioRunning()) audioUnlocked(); }).catch(() => {});
+  }
+  function unlockAudio(e) {
+    if (e && e.target && e.target.closest && e.target.closest("#soundBtn")) return; // ese botón decide por su cuenta
+    tryAudio();
+  }
+  UNLOCK_EVENTS.forEach((t) => addEventListener(t, unlockAudio, { capture: true, passive: true }));
+  if (!Sound.muted) {
+    tryAudio();   // queda en pausa si el navegador todavía no deja sonar
+    setTimeout(() => { if (audioRunning()) audioUnlocked(); else if (!Sound.muted) musicHint.hidden = false; }, 900);
+  }
   document.addEventListener("visibilitychange", () => {
     if (!Sound.ctx) return;
     if (document.hidden) Sound.ctx.suspend(); else if (!Sound.muted) Sound.ctx.resume();
@@ -704,6 +725,8 @@
   const soundBtn = $("soundBtn");
   function syncSound() { soundBtn.setAttribute("aria-pressed", String(Sound.muted)); soundBtn.setAttribute("aria-label", Sound.muted ? "Activar música y sonidos" : "Silenciar música y sonidos"); }
   soundBtn.addEventListener("click", () => {
+    // si aún no sonaba (el navegador esperaba un toque), este toque la enciende en vez de apagarla
+    if (!Sound.muted && !audioRunning()) { tryAudio(); return; }
     Sound.muted = !Sound.muted; localStorage.setItem("as_muted", Sound.muted ? "1" : "0"); syncSound();
     if (Sound.muted) Music.stop(); else { Sound.tick(10); Music.start(); }
   });
