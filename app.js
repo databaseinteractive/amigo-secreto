@@ -521,7 +521,7 @@
 
     if (!me) {
       setCTA("Realizar sorteo");
-      setStatus(DEMO ? "Modo demo: entra con cualquier correo para probar." : "Entra con tu correo para descubrir a tu amigo secreto.");
+      setStatus(DEMO ? "Modo demo: entra con cualquier correo para probar." : "Entra con tu cuenta de Google para descubrir a tu amigo secreto.");
       return;
     }
     const hi = `Hola <b>${esc(first(me.name))}</b>`;

@@ -79,7 +79,7 @@ button { font: inherit; color: inherit; }
           mask-image: linear-gradient(transparent, #000 45%);
 }
 
-.snow { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 4; pointer-events: none; }
+.snow { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 30; pointer-events: none; }  /* nieve en toda la pantalla */
 
 .brand {
   position: relative; z-index: 3;
@@ -274,22 +274,31 @@ button { font: inherit; color: inherit; }
 /* =================== ESCRITORIO =================== */
 @media (min-width: 860px) and (min-height: 540px) and (min-aspect-ratio: 1/1) {
   body { background: #e7e6ec; }
+  /* la escena llena toda la pantalla: el contenido conserva sus proporciones y lo que
+     sobra a los lados (o arriba/abajo) es cielo lila arriba y nieve abajo, en los tonos de la escena */
   .page {
+    position: relative; isolation: isolate;
     display: grid; place-items: center;
-    padding: 24px;
-    background: radial-gradient(70% 70% at 50% 40%, #f1f0f5, #e4e3ea);
+    height: 100svh; overflow: hidden;
+    background:
+      radial-gradient(60% 45% at 50% 100%, #ffffff 0%, rgba(255,255,255,0) 70%),
+      linear-gradient(180deg, #efedf8 0%, #f2f0f9 45%, #f1f0f8 62%, #eceef7 74%, #f6f7fc 86%, #eef0f7 100%);
   }
+
   .card {
     --u: calc(100cqw / 1160);
-    width: min(1300px, calc(100vw - 48px), calc((100svh - 48px) * 1160 / 690));
+    width: min(100vw, calc(100svh * 1160 / 690));
     max-width: none; min-height: 0; margin: 0; padding: 0;
     aspect-ratio: 1160 / 690;
     display: block;
     container-type: inline-size;
-    border-radius: 16px;
     text-align: left;
     background: #f3f0f9;
-    box-shadow: 0 1px 0 rgba(255, 255, 255, .8) inset, 0 2px 4px rgba(30, 30, 60, .06), 0 24px 60px -18px rgba(40, 30, 90, .28);
+    /* bordes fundidos con el fondo, sin marco */
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent), linear-gradient(180deg, transparent, #000 4%, #000 96%, transparent);
+    -webkit-mask-composite: source-in;
+            mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent), linear-gradient(180deg, transparent, #000 4%, #000 96%, transparent);
+            mask-composite: intersect;
   }
   .card::after, .pine { display: none; }
   .scene {
