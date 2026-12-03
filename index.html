@@ -12,9 +12,23 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;600;700;800;900&display=swap" rel="stylesheet">
   <link rel="preload" as="image" href="assets/escena.webp">
-  <link rel="stylesheet" href="styles.css?v=202612021945">
+  <link rel="stylesheet" href="styles.css?v=202612022010">
 </head>
-<body>
+<body class="intro-open">
+  <!-- pantalla de entrada: el toque para entrar es el que deja sonar la música -->
+  <div class="intro" id="intro" role="dialog" aria-modal="true" aria-labelledby="introTitle">
+    <div class="intro-box">
+      <div class="intro-gift"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-gift"/></svg></div>
+      <p class="intro-kicker">Sorteo Navideño</p>
+      <h2 class="intro-title" id="introTitle">Amigo <span>secreto</span></h2>
+      <button class="cta intro-btn" id="introBtn" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5.5l10-2v12.5"/><circle cx="6.5" cy="18" r="2.5" fill="currentColor"/><circle cx="16.5" cy="16" r="2.5" fill="currentColor"/></g></svg>
+        <span>Entrar</span>
+      </button>
+      <p class="intro-note">Con música navideña · sube el volumen</p>
+    </div>
+  </div>
+
   <!-- desenfoque vertical (motion blur) para la ruleta en movimiento -->
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
     <filter id="mblur" x="0" y="-20%" width="100%" height="140%"><feGaussianBlur id="mblurDev" stdDeviation="0 0"/></filter>
@@ -22,9 +36,6 @@
 
   <div class="page">
     <canvas class="snow" id="snow" aria-hidden="true"></canvas>
-    <button class="music-hint" id="musicHint" type="button" hidden>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5.5l10-2v12.5"/><circle cx="6.5" cy="18" r="2.5" fill="currentColor"/><circle cx="16.5" cy="16" r="2.5" fill="currentColor"/></g></svg><span>Toca la pantalla para escuchar la música</span>
-    </button>
     <main class="card" id="card">
       <div class="scene" aria-hidden="true"></div>
       <span class="pine pine-l" aria-hidden="true"></span>
@@ -151,8 +162,8 @@
     <symbol id="i-list" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M9 6.5h11M9 12h11M9 17.5h11"/><circle cx="4.6" cy="6.5" r="1.1" fill="currentColor"/><circle cx="4.6" cy="12" r="1.1" fill="currentColor"/><circle cx="4.6" cy="17.5" r="1.1" fill="currentColor"/></g></symbol>
   </svg>
 
-  <script src="config.js?v=202612021945"></script>
+  <script src="config.js?v=202612022010"></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <script src="app.js?v=202612021945"></script>
+  <script src="app.js?v=202612022010"></script>
 </body>
 </html>

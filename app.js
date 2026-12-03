@@ -84,7 +84,7 @@
      SONIDO (Web Audio, sin archivos)
      ========================================================= */
   const Sound = {
-    ctx: null, muted: localStorage.getItem("as_muted") === "1", lastTick: 0,
+    ctx: null, muted: sessionStorage.getItem("as_muted") === "1", lastTick: 0,   // el silencio dura solo esta visita
     ensure() {
       if (this.muted) return null;
       if (!this.ctx) { try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch { return null; } }
@@ -236,18 +236,30 @@
     },
   };
   // Los navegadores no dejan sonar nada hasta que la persona toca la página.
-  // Se intenta arrancar de una vez (algunos lo permiten); si no, sale un aviso y suena al primer toque.
-  const musicHint = $("musicHint");
+  // Por eso se entra con un toque (pantalla de entrada): ese toque enciende la música.
+  // Si el navegador ya deja sonar, la pantalla de entrada se abre sola.
   const audioRunning = () => !!(Sound.ctx && Sound.ctx.state === "running");
   const UNLOCK_EVENTS = ["pointerdown", "pointerup", "touchend", "click", "keydown"];
-  function audioUnlocked() {
-    UNLOCK_EVENTS.forEach((t) => removeEventListener(t, unlockAudio, true));
-    if (musicHint.hidden) return;
-    musicHint.classList.add("out");
-    setTimeout(() => { musicHint.hidden = true; musicHint.classList.remove("out"); }, 380);
+  const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  let keepAlive = null;
+  function iosPlayback() {
+    // en iPhone, sin esto la música no suena si el teléfono está en modo silencio
+    try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch {}
+    if (!IOS || keepAlive) return;
+    const sr = 8000, n = 4000, b = new ArrayBuffer(44 + n * 2), v = new DataView(b);
+    const w = (o, s) => [...s].forEach((ch, i) => v.setUint8(o + i, ch.charCodeAt(0)));
+    w(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); w(8, "WAVE"); w(12, "fmt ");
+    v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+    w(36, "data"); v.setUint32(40, n * 2, true);
+    keepAlive = new Audio(URL.createObjectURL(new Blob([b], { type: "audio/wav" })));
+    keepAlive.loop = true; keepAlive.setAttribute("playsinline", "");
+    keepAlive.play().catch(() => { keepAlive = null; });
   }
+  function audioUnlocked() { UNLOCK_EVENTS.forEach((t) => removeEventListener(t, unlockAudio, true)); }
   function tryAudio() {
     if (Sound.muted) return;
+    iosPlayback();
     Music.start(); Sound.ensure();
     Promise.resolve(Sound.ctx && Sound.ctx.resume()).then(() => { if (audioRunning()) audioUnlocked(); }).catch(() => {});
   }
@@ -256,9 +268,19 @@
     tryAudio();
   }
   UNLOCK_EVENTS.forEach((t) => addEventListener(t, unlockAudio, { capture: true, passive: true }));
-  if (!Sound.muted) {
-    tryAudio();   // queda en pausa si el navegador todavía no deja sonar
-    setTimeout(() => { if (audioRunning()) audioUnlocked(); else if (!Sound.muted) musicHint.hidden = false; }, 900);
+
+  const intro = $("intro");
+  function closeIntro() {
+    if (!intro.isConnected || intro.classList.contains("out")) return;
+    intro.classList.add("out");
+    document.body.classList.remove("intro-open");
+    setTimeout(() => intro.remove(), 700);
+  }
+  intro.addEventListener("click", () => { tryAudio(); closeIntro(); });
+  if (Sound.muted) closeIntro();   // eligió silencio en esta visita: entra directo
+  else {
+    tryAudio();   // algunos navegadores ya dejan sonar
+    setTimeout(() => { if (audioRunning()) closeIntro(); else $("introBtn").focus({ preventScroll: true }); }, 260);
   }
   document.addEventListener("visibilitychange", () => {
     if (!Sound.ctx) return;
@@ -727,7 +749,7 @@
   soundBtn.addEventListener("click", () => {
     // si aún no sonaba (el navegador esperaba un toque), este toque la enciende en vez de apagarla
     if (!Sound.muted && !audioRunning()) { tryAudio(); return; }
-    Sound.muted = !Sound.muted; localStorage.setItem("as_muted", Sound.muted ? "1" : "0"); syncSound();
+    Sound.muted = !Sound.muted; sessionStorage.setItem("as_muted", Sound.muted ? "1" : "0"); syncSound();
     if (Sound.muted) Music.stop(); else { Sound.tick(10); Music.start(); }
   });
   syncSound();
