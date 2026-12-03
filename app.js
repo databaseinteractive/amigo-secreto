@@ -765,8 +765,10 @@
   $("factCount").textContent = CFG.PARTICIPANTES || 24;
   $("demoBadge").hidden = !DEMO;
 
-  // Estado inicial igual al diseño: María arriba, Carlos al centro, Lucía abajo.
-  Reel.init(["Lucía Ramírez", "Carlos Pérez", "María Torres", "Jorge Salas", "Ana Gutiérrez", "Pedro Castillo", "Rosa Medina", "Diego Flores"], "Carlos Pérez");
+  // Demo: igual al diseño (María arriba, Carlos al centro, Lucía abajo).
+  // Real: sin nombres inventados hasta que la persona entra.
+  if (DEMO) Reel.init(["Lucía Ramírez", "Carlos Pérez", "María Torres", "Jorge Salas", "Ana Gutiérrez", "Pedro Castillo", "Rosa Medina", "Diego Flores"], "Carlos Pérez");
+  else Reel.init(["• • •", "¿Quién será?", "• • •", "¿Quién será?"], "¿Quién será?");
   document.fonts && document.fonts.ready.then(() => { Reel.measure(); Reel.render(); });
   startSnow(); buildFx(); idleStep(); setupGoogle();
   if (DEMO && S.token && S.token !== "demo") { S.token = ""; localStorage.removeItem("as_token"); }
